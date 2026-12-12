@@ -57,9 +57,9 @@ export default function WorkPage({
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
-    document.title = `${title} · 作品志`
+    document.title = `${title} · 旮旯轨迹`
     return () => {
-      document.title = '作品志 · Gal Archive'
+      document.title = '旮旯轨迹'
     }
   }, [title])
 

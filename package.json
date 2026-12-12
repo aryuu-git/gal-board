@@ -2,7 +2,7 @@
   "name": "gal-board",
   "version": "1.0.0",
   "private": true,
-  "description": "本地 galgame 库看板",
+  "description": "旮旯轨迹 · 本地 galgame 库看板",
   "author": "aryuu",
   "type": "module",
   "main": "electron/main.cjs",
@@ -34,7 +34,7 @@
   },
   "build": {
     "appId": "icu.aryuu.galboard",
-    "productName": "作品志",
+    "productName": "旮旯轨迹",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -56,7 +56,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "作品志"
+      "shortcutName": "旮旯轨迹"
     }
   }
 }
