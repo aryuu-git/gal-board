@@ -46,11 +46,24 @@ export interface Pair {
   count: number
 }
 
+/** 时间粒度：日 / 周 / 月 / 年 / 总 */
+export type Granularity = 'day' | 'week' | 'month' | 'year' | 'total'
+
+/** 每个粒度下的一格：key 用来对齐作品数据，label 是给人看的 */
+export interface Bucket {
+  key: string
+  label: string
+  count: number
+  /** 这一格里有多少天有记录 */
+  activeDays: number
+}
+
 export interface Derived {
   summary: Summary
   byYear: DayCount[]
   byMonth: { month: string; count: number }[]
   byDay: DayCount[]
+  byWeek: { week: string; count: number }[]
   byWriter: WriterAgg[]
   byStudio: StudioAgg[]
   pairs: Pair[]
@@ -58,9 +71,55 @@ export interface Derived {
   tags: { tag: string; count: number }[]
   /** 每部作品的逐日截图数，合并成一张检索表 */
   dayIndex: Map<string, number>
+  /** 能定位到日期的截图数 */
+  datedShots: number
+  /** 文件名解析不出日期、进不了时间轴的截图数 */
+  undatedShots: number
+  /** 五个粒度各自的格子序列，按时间正序 */
+  buckets: Record<Granularity, Bucket[]>
 }
 
-/** 把每部作品的 dates 累进三个口径：日 / 月 / 年 */
+/** 2026-12-12 → 2026-W50（ISO 周，周一为一周之始，跨年按 ISO 规则归属） */
+export function weekKey(date: string): string {
+  const d = new Date(`${date}T00:00:00`)
+  // 挪到本周四：ISO 规定周四所在的年份就是这一周所属的年份
+  const thu = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7))
+  // 这一年第一个周四
+  const jan4 = new Date(thu.getFullYear(), 0, 4)
+  const firstThu = new Date(
+    jan4.getFullYear(),
+    jan4.getMonth(),
+    jan4.getDate() + 3 - ((jan4.getDay() + 6) % 7)
+  )
+  const week = 1 + Math.round((thu.getTime() - firstThu.getTime()) / (7 * 86400000))
+  return `${thu.getFullYear()}-W${String(week).padStart(2, '0')}`
+}
+
+/** 某天是否落在这一格里。聚合和页面筛选共用这一条规则 */
+export function inBucket(date: string, gran: Granularity, key: string): boolean {
+  switch (gran) {
+    case 'day':
+      return date === key
+    case 'week':
+      return weekKey(date) === key
+    case 'month':
+      return date.slice(0, 7) === key
+    case 'year':
+      return date.slice(0, 4) === key
+    case 'total':
+      return true
+  }
+}
+
+const labelOf: Record<Granularity, (key: string) => string> = {
+  day: (k) => k,
+  week: (k) => k.replace('-W', ' 第 ') + ' 周',
+  month: (k) => `${k.slice(0, 4)} 年 ${Number(k.slice(5))} 月`,
+  year: (k) => `${k} 年`,
+  total: () => '全部',
+}
+
+/** 把每部作品的 dates 累进日 / 周 / 月 / 年，再汇总成五档格子 */
 function deriveTimeline(games: Game[]) {
   const day = new Map<string, number>()
   for (const g of games) {
@@ -71,19 +130,47 @@ function deriveTimeline(games: Game[]) {
 
   const month = new Map<string, number>()
   const year = new Map<string, number>()
+  const week = new Map<string, number>()
   for (const [d, n] of day) {
     const ym = d.slice(0, 7)
     const y = d.slice(0, 4)
+    const w = weekKey(d)
     month.set(ym, (month.get(ym) || 0) + n)
     year.set(y, (year.get(y) || 0) + n)
+    week.set(w, (week.get(w) || 0) + n)
   }
 
   const byDay = [...day]
     .map(([date, count]) => ({ date, count }))
     .sort((a, b) => a.date.localeCompare(b.date))
 
+  const byWeek = [...week]
+    .map(([w, count]) => ({ week: w, count }))
+    .sort((a, b) => a.week.localeCompare(b.week))
+
+  const sortedDays = [...day.keys()].sort()
+  /** 能定位到日期的截图 */
+  const datedShots = [...day.values()].reduce((s, n) => s + n, 0)
+  /** 全库截图，含文件名解析不出日期的 */
+  const allShots = games.reduce((s, g) => s + g.shots, 0)
+
+  /** 从已排好的天表里数出每个格子的活跃天数 */
+  const build = (keys: string[], gran: Granularity, counts: Map<string, number>): Bucket[] =>
+    keys.map((key) => ({
+      key,
+      label: labelOf[gran](key),
+      count: counts.get(key) ?? 0,
+      activeDays: sortedDays.filter((d) => inBucket(d, gran, key)).length,
+    }))
+
+  const dayKeys = sortedDays
+  const weekKeys = [...week.keys()].sort()
+  const monthKeys = [...month.keys()].sort()
+  const yearKeys = [...year.keys()].sort()
+
   return {
     byDay,
+    byWeek,
     byMonth: [...month]
       .map(([m, count]) => ({ month: m, count }))
       .sort((a, b) => a.month.localeCompare(b.month)),
@@ -91,6 +178,23 @@ function deriveTimeline(games: Game[]) {
       .map(([y, count]) => ({ date: y, count }))
       .sort((a, b) => a.date.localeCompare(b.date)),
     dayIndex: day,
+    datedShots,
+    undatedShots: allShots - datedShots,
+    buckets: {
+      day: build(dayKeys, 'day', day),
+      week: build(weekKeys, 'week', week),
+      month: build(monthKeys, 'month', month),
+      year: build(yearKeys, 'year', year),
+      // 「总」是全库口径，包含解析不出日期的截图
+      total: [
+        {
+          key: 'total',
+          label: labelOf.total('total'),
+          count: allShots,
+          activeDays: sortedDays.length,
+        },
+      ],
+    } as Record<Granularity, Bucket[]>,
   }
 }
 
