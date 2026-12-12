@@ -325,7 +325,7 @@ function Lightbox({
       </div>
 
       <div
-        className="flex max-h-[84vh] max-w-full flex-1 items-center justify-center overflow-hidden"
+        className="flex min-h-0 w-full flex-1 items-center justify-center"
         onClick={(e) => e.stopPropagation()}
       >
         <img
@@ -354,10 +354,15 @@ function Lightbox({
             dragRef.current = null
           }}
           style={{
+            // 原点固定在中心，放大才不会往右下漂
+            transformOrigin: 'center center',
             transform: zoomed ? `translate3d(${pan.x}px, ${pan.y}px, 0) scale(2)` : undefined,
             cursor: zoomed ? 'grab' : 'zoom-in',
+            // 由容器实际尺寸约束，不写死 vh，避免和底部页码栏抢高度
+            maxHeight: '100%',
+            maxWidth: '100%',
           }}
-          className="max-h-[84vh] max-w-full rounded object-contain transition-transform duration-150 ease-out select-none"
+          className="block rounded object-contain transition-transform duration-150 ease-out select-none"
         />
       </div>
 
