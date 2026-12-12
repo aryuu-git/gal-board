@@ -48,9 +48,8 @@ export default function TimelineRail({
   return (
     <aside className="hidden w-[184px] shrink-0 lg:block">
       <div className="panel scrollbar-thin sticky top-[72px] max-h-[calc(100vh-5.5rem)] overflow-y-auto p-3.5 select-none">
-        <div className="mb-3 flex items-baseline justify-between border-b border-ink-900/[0.06] pb-2">
+        <div className="mb-3 border-b border-ink-900/[0.06] pb-2">
           <span className="font-serif text-[12.5px] font-semibold text-ink-900">{title}</span>
-          <span className="text-[10.5px] tabular-nums text-ink-400">{entries.length} 段</span>
         </div>
 
         <div
