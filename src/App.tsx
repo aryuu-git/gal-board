@@ -1,43 +1,55 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import raw from './data/library.json'
-import type { Library } from './types'
+import type { Game, Library } from './types'
 import { derive } from './lib/aggregate'
-import EdgeNav from './components/EdgeNav'
-import Overview from './pages/Overview'
-import Works from './pages/Works'
-import Heatmap from './pages/Heatmap'
-import Network from './pages/Network'
-import WorkPage from './pages/WorkPage'
+import TopNav from './components/TopNav'
+import Works, { type WorksFilter } from './pages/Works'
+
+const Heatmap = lazy(() => import('./pages/Heatmap'))
+const Network = lazy(() => import('./pages/Network'))
+const WorkPage = lazy(() => import('./pages/WorkPage'))
 
 const library = raw as unknown as Library
 
-type Tab = 'works' | 'overview' | 'time' | 'people'
+type Tab = 'works' | 'time' | 'people'
 
 const NAV: { key: Tab; label: string }[] = [
   { key: 'works', label: '作品墙' },
-  { key: 'overview', label: '总览' },
-  { key: 'time', label: '时间' },
-  { key: 'people', label: '关系' },
+  { key: 'time', label: '足迹' },
+  { key: 'people', label: '偏好' },
 ]
 
-type Route = { tab: Tab } | { work: string }
+type Route = { tab: Tab; filter?: WorksFilter } | { work: string }
 
-/** #work/<目录名> 或 #<tab>，认不出来就回默认页 */
+/** #work/<目录名> 或 #<tab>?...，认不出来就回默认页 */
 function parseHash(hash: string): Route {
-  const h = hash.replace(/^#\/?/, '')
-  if (h.startsWith('work/')) {
-    const dir = decodeURIComponent(h.slice(5))
+  const rawHash = hash.replace(/^#\/?/, '')
+  const [path, query = ''] = rawHash.split('?')
+
+  if (path.startsWith('work/')) {
+    const dir = decodeURIComponent(path.slice(5))
     if (dir) return { work: dir }
   }
-  const tab = NAV.find((n) => n.key === h)
-  return { tab: tab ? tab.key : 'works' }
+
+  if (path === 'overview') return { tab: 'people' }
+
+  const tab = NAV.find((n) => n.key === path)
+  if (tab && tab.key !== 'works') {
+    return { tab: tab.key }
+  }
+
+  const sp = new URLSearchParams(query)
+  const filter: WorksFilter = {
+    q: sp.get('q') ?? '',
+    tag: sp.get('tag') ?? '',
+    year: sp.get('year') ?? '',
+  }
+  return { tab: 'works', filter }
 }
 
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
-  const [progress, setProgress] = useState(0)
-
-  const data = derive(library)
+  const data = useMemo(() => derive(library), [])
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash(window.location.hash))
@@ -45,64 +57,63 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  useEffect(() => {
-    const onScroll = () => {
-      const h = document.documentElement
-      const max = h.scrollHeight - h.clientHeight
-      setProgress(max > 0 ? h.scrollTop / max : 0)
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [route])
-
   const go = useCallback((hash: string) => {
     window.location.hash = hash
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }, [])
 
   const openWork = useCallback((dir: string) => go(`work/${encodeURIComponent(dir)}`), [go])
+  const openGame = useCallback((g: Game) => openWork(g.dir), [openWork])
+  const goWorks = useCallback(() => go('works'), [go])
+
+  const openWorksWith = useCallback(
+    (f: Partial<WorksFilter>) => {
+      const sp = new URLSearchParams()
+      if (f.q) sp.set('q', f.q)
+      if (f.tag) sp.set('tag', f.tag)
+      if (f.year) sp.set('year', f.year)
+      const qs = sp.toString()
+      go(qs ? `works?${qs}` : 'works')
+    },
+    [go]
+  )
 
   const current: Tab = 'tab' in route ? route.tab : 'works'
   const activeGame = 'work' in route ? library.games.find((g) => g.dir === route.work) : undefined
-  const navKey = activeGame ? 'work' : current
+  const navKey = activeGame ? 'works' : current
 
-  const pick = (k: string) => (k === 'work' ? go('works') : go(k))
+  const pick = useCallback((k: string) => go(k), [go])
 
   return (
-    <div className="relative z-10 min-h-screen">
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[2px]">
-        <div
-          className="h-full origin-left"
-          style={{ transform: `scaleX(${progress})`, background: 'linear-gradient(90deg, #D08430, rgba(192,85,95,0.7))' }}
-        />
-      </div>
+    <div className="min-h-screen">
+      <TopNav items={NAV} current={navKey} totalGames={library.games.length} onPick={pick} />
 
-      {/* 桌面：左缘呼出 */}
-      <div className="hidden lg:block">
-        <EdgeNav items={NAV} current={navKey} onPick={pick} />
-      </div>
-
-      {/* 窄屏：上缘呼出 */}
-      <div className="lg:hidden">
-        <EdgeNav items={NAV} current={navKey} onPick={pick} mobile />
-      </div>
-
-      <main className="mx-auto max-w-[1560px] px-4 py-4 sm:px-8">
-        {activeGame ? (
-          <WorkPage game={activeGame} all={library.games} onBack={() => go('works')} onGo={(g) => openWork(g.dir)} />
-        ) : (
-          <div key={current}>
-            {current === 'works' && <Works games={library.games} onOpen={(g) => openWork(g.dir)} />}
-            {current === 'overview' && <Overview data={data} games={library.games} onOpen={(g) => openWork(g.dir)} />}
-            {current === 'time' && <Heatmap data={data} games={library.games} onOpen={(g) => openWork(g.dir)} />}
-            {current === 'people' && <Network data={data} />}
-          </div>
-        )}
+      <main className="mx-auto max-w-[1560px] px-4 py-5 sm:px-8">
+        <Suspense fallback={<div className="py-24 text-center text-[12px] text-ink-400">加载中…</div>}>
+          {activeGame ? (
+            <WorkPage
+              key={activeGame.dir}
+              game={activeGame}
+              all={library.games}
+              onBack={goWorks}
+              onGo={openGame}
+              onFilter={openWorksWith}
+            />
+          ) : (
+            <div key={current}>
+              {current === 'works' && (
+                <Works
+                  games={library.games}
+                  tags={data.tags}
+                  routeFilter={'tab' in route ? route.filter : undefined}
+                  onOpen={openGame}
+                />
+              )}
+              {current === 'time' && <Heatmap data={data} games={library.games} onOpen={openGame} />}
+              {current === 'people' && <Network data={data} games={library.games} onOpen={openGame} onFilter={openWorksWith} />}
+            </div>
+          )}
+        </Suspense>
       </main>
     </div>
   )

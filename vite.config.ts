@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 
 /** 截图库在项目外面，浏览器访问不到，这里挂一个只读的静态前缀 */
 const GAL = 'D:\\aryuu_workspace\\gal'
+const GAL_ROOT = path.resolve(GAL) + path.sep
 const PREFIX = '/gal/'
 
 const MIME: Record<string, string> = {
@@ -22,7 +23,18 @@ function galStatic(): Plugin {
     name: 'gal-static',
     configureServer(server) {
       server.middlewares.use(PREFIX, (req, res, next) => {
-        const rel = decodeURIComponent((req.url ?? '').split('?')[0].replace(/^\/+/, ''))
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          return next()
+        }
+
+        let rel = ''
+        try {
+          rel = decodeURIComponent((req.url ?? '').split('?')[0].replace(/^\/+/, ''))
+        } catch {
+          res.statusCode = 400
+          return res.end('bad request')
+        }
+
         // 空路径和带 .. 的路径直接拒绝，不要落进 SPA 回退
         if (!rel || rel.includes('..')) {
           res.statusCode = 404
@@ -31,7 +43,7 @@ function galStatic(): Plugin {
 
         const abs = path.resolve(GAL, rel)
         // 防目录穿越：解析后必须还在库内，且落在某个 shots 目录里
-        if (!abs.startsWith(path.resolve(GAL) + path.sep) || !abs.includes(`${path.sep}shots${path.sep}`)) {
+        if (!abs.startsWith(GAL_ROOT) || !abs.includes(`${path.sep}shots${path.sep}`)) {
           res.statusCode = 403
           return res.end('forbidden')
         }
@@ -48,7 +60,13 @@ function galStatic(): Plugin {
           res.setHeader('Content-Type', MIME[ext])
           res.setHeader('Content-Length', st.size)
           res.setHeader('Cache-Control', 'public, max-age=86400')
-          fs.createReadStream(abs).pipe(res)
+          if (req.method === 'HEAD') return res.end()
+          const stream = fs.createReadStream(abs)
+          stream.on('error', () => {
+            if (!res.headersSent) res.statusCode = 500
+            res.end()
+          })
+          stream.pipe(res)
         })
       })
     },

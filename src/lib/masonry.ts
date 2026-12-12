@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /* ---------------------------------------------------------------
    真瀑布流。卡片高度 = 封面按容器宽度的等比高度 + 文字区固定高。
    封面是远端图，加载前不知道比例，所以先用 3:4 估计排一次，
-   每张图 onLoad 后把真实比例回填，触发重排。
+   每张图 onLoad 后把真实比例回填，按帧合并触发重排。
 
-   重排只发生在图片加载阶段，滚动时布局是死的。
+   重排只发生在图片加载或容器尺寸变化时，滚动与静止时零开销。
    --------------------------------------------------------------- */
 
 export const GAP = 12
@@ -47,7 +47,7 @@ export function layout(heights: number[], cols: number, gap = GAP) {
   return { slots, height: Math.round(Math.max(0, ...acc) - gap) }
 }
 
-/** 量容器宽度，逐帧读，避免首帧按错误宽度排 */
+/** 用 ResizeObserver 监听容器宽度，避免空转轮询与无谓回流 */
 export function useWidth() {
   const ref = useRef<HTMLDivElement | null>(null)
   const [w, setW] = useState(0)
@@ -55,14 +55,26 @@ export function useWidth() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    let raf = 0
-    const read = () => {
-      const cw = el.clientWidth
+
+    const update = (next?: number) => {
+      const cw = next ?? el.clientWidth
       if (cw > 0) setW((prev) => (Math.abs(prev - cw) > 0.5 ? cw : prev))
-      raf = requestAnimationFrame(read)
     }
-    read()
-    return () => cancelAnimationFrame(raf)
+
+    update()
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        update(entry ? entry.contentRect.width : el.clientWidth)
+      })
+      ro.observe(el)
+      return () => ro.disconnect()
+    }
+
+    const onResize = () => update()
+    window.addEventListener('resize', onResize, { passive: true })
+    return () => window.removeEventListener('resize', onResize)
   }, [])
 
   return { ref, width: w }
@@ -72,17 +84,32 @@ export function useWidth() {
 const RATIOS = new Map<string, number>()
 
 export function useRatios() {
-  const [, bump] = useState(0)
-  return {
-    ratio(url: string | null | undefined) {
-      return url ? RATIOS.get(url) : undefined
-    },
-    learn(url: string | null | undefined, w: number, h: number) {
-      if (!url || !w || !h) return
-      const r = w / h
-      if (RATIOS.get(url) === r) return
-      RATIOS.set(url, r)
-      bump((t) => t + 1)
-    },
-  }
+  const [version, bump] = useState(0)
+  const rafRef = useRef<number>(0)
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
+
+  const ratio = useCallback((url: string | null | undefined) => {
+    return url ? RATIOS.get(url) : undefined
+  }, [])
+
+  // 同一帧内多张图片加载完成时合并为一次重排
+  const learn = useCallback((url: string | null | undefined, w: number, h: number) => {
+    if (!url || !w || !h) return
+    const r = w / h
+    if (RATIOS.get(url) === r) return
+    RATIOS.set(url, r)
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0
+        bump((t) => t + 1)
+      })
+    }
+  }, [])
+
+  return { ratio, learn, version }
 }

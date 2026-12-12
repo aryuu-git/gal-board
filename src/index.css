@@ -2,19 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------------------------------------------------------------
-   毛玻璃基座
-   底色是冷白纸，帘幕是几团极大的径向光晕。所有面板都是半透明白，
-   靠 backdrop-filter 把底下的帘幕与卡片折射成柔光。
-   --------------------------------------------------------------- */
-
 @layer base {
-  :root {
-    --glass: 255 255 255;
-    --glass-a: 0.52;
-    --glass-edge: 255 255 255;
-  }
-
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -22,119 +10,62 @@
   }
 
   body {
-    @apply bg-paper text-ink-900;
+    @apply bg-paper text-ink-900 font-sans;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     font-variant-numeric: tabular-nums;
-  }
-
-  /* 帘幕：固定在视口，不随内容滚动，静止的 */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: -20%;
-    z-index: 0;
-    pointer-events: none;
-    background:
-      radial-gradient(38% 42% at 16% 8%, rgba(255, 226, 186, 0.55), transparent 70%),
-      radial-gradient(34% 40% at 88% 16%, rgba(193, 204, 246, 0.5), transparent 72%),
-      radial-gradient(46% 44% at 72% 82%, rgba(222, 196, 240, 0.42), transparent 74%),
-      radial-gradient(40% 38% at 8% 88%, rgba(176, 220, 214, 0.42), transparent 72%);
-    filter: blur(28px) saturate(115%);
+    background-image: radial-gradient(rgba(24, 24, 27, 0.03) 1px, transparent 0);
+    background-size: 24px 24px;
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(18, 20, 34, 0.14);
+    background: rgba(24, 24, 27, 0.14);
     border-radius: 999px;
-    border: 3px solid transparent;
-    background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(18, 20, 34, 0.28);
-    background-clip: content-box;
+    background: rgba(24, 24, 27, 0.28);
   }
 
   :focus-visible {
     outline: 2px solid theme('colors.amber.DEFAULT');
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: 6px;
   }
 }
 
 @layer components {
-  /* ---------------------------------------------------------------
-     毛玻璃两条铁律（性能硬约束，不是风格偏好）：
-     1. 静止才配 —— 只有 sticky / fixed 的浮层允许 backdrop-filter；
-        随内容滚动的元素一律用高透实色底替代，否则每帧重做模糊。
-     2. 零嵌套 —— 毛玻璃内部不得再声明 backdrop-filter。
-     saturate 压到 125%，180% 会把背后的光晕顶成荧光色。
-     --------------------------------------------------------------- */
-  .glass {
-    background: rgb(var(--glass) / 0.72);
-    -webkit-backdrop-filter: blur(16px) saturate(125%);
-    backdrop-filter: blur(16px) saturate(125%);
-    border: 1px solid rgb(var(--glass-edge) / 0.8);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.9),
-      0 4px 20px -2px rgb(15 23 42 / 0.05);
-  }
-
-  /* 更薄的一层，给吸顶导航胶囊 */
-  .glass-thin {
-    background: rgb(var(--glass) / 0.34);
-    -webkit-backdrop-filter: blur(14px) saturate(120%);
-    backdrop-filter: blur(14px) saturate(120%);
-    border: 1px solid rgb(var(--glass-edge) / 0.5);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55);
-  }
-
-  /* 面板：内容流里的容器，没有毛玻璃资格，用高透实色底 */
+  /* 现代编辑风卡片：纯白高质感纸面 + 1px 细腻描边 + 柔和景深阴影 */
   .panel {
-    background: rgb(255 255 255 / 0.86);
-    border: 1px solid rgb(var(--glass-edge) / 0.7);
-    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(24, 24, 27, 0.075);
+    border-radius: 16px;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.9),
-      0 1px 2px rgb(18 20 34 / 0.05),
-      0 10px 24px -18px rgb(18 20 34 / 0.3);
+      0 1px 2px rgba(24, 24, 27, 0.03),
+      0 8px 24px -16px rgba(24, 24, 27, 0.08);
   }
 
   .big-num {
-    @apply font-semibold tracking-tightest tabular-nums;
-    font-feature-settings: 'ss01', 'cv11';
-  }
-
-  .nav-item {
-    @apply relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-700
-           transition-colors duration-200 ease-decel cursor-pointer;
-  }
-  .nav-item:hover {
-    background: rgb(255 255 255 / 0.55);
-    color: theme('colors.ink.900');
-  }
-  .nav-item-active {
-    background: rgb(255 255 255 / 0.78);
-    color: theme('colors.ink.900');
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.9),
-      0 1px 2px rgb(18 20 34 / 0.06),
-      0 8px 20px -12px rgb(18 20 34 / 0.24);
+    @apply font-serif font-semibold tracking-tightest tabular-nums;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px]
-           text-ink-700 transition-colors duration-200 ease-decel cursor-pointer select-none;
-    background: rgb(255 255 255 / 0.42);
-    border: 1px solid rgb(255 255 255 / 0.6);
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px]
+           text-ink-700 transition-all duration-150 cursor-pointer select-none;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(24, 24, 27, 0.09);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.02);
   }
   .chip:hover {
-    background: rgb(255 255 255 / 0.78);
+    background: #fff;
+    border-color: rgba(24, 24, 27, 0.2);
+    color: theme('colors.ink.900');
+    transform: translateY(-1px);
   }
   .chip-on {
     background: theme('colors.ink.900');
@@ -142,17 +73,17 @@
     border-color: theme('colors.ink.900');
   }
   .chip-on:hover {
-    background: theme('colors.ink.900');
+    background: theme('colors.ink.700');
+    color: #fff;
   }
 
   .rail {
-    @apply inline-flex items-center rounded-full p-1;
-    background: rgb(255 255 255 / 0.34);
-    border: 1px solid rgb(255 255 255 / 0.55);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
+    @apply inline-flex items-center rounded-xl p-1;
+    background: rgba(24, 24, 27, 0.045);
+    border: 1px solid rgba(24, 24, 27, 0.06);
   }
   .rail-btn {
-    @apply rounded-full px-3 py-1 text-[13px] text-ink-500 transition-all duration-200 ease-decel;
+    @apply rounded-lg px-3 py-1 text-[12.5px] font-medium text-ink-500 transition-all duration-150;
   }
   .rail-btn:hover {
     color: theme('colors.ink.900');
@@ -161,67 +92,45 @@
     background: #fff;
     color: theme('colors.ink.900');
     box-shadow:
-      0 1px 2px rgb(18 20 34 / 0.08),
-      0 4px 12px -6px rgb(18 20 34 / 0.22);
+      0 1px 3px rgba(24, 24, 27, 0.08),
+      0 1px 1px rgba(24, 24, 27, 0.04);
   }
 
   .field {
-    @apply rounded-xl px-3 py-1.5 text-[13px] text-ink-900 placeholder:text-ink-400
-           transition-shadow duration-200 ease-decel;
-    background: rgb(255 255 255 / 0.86);
-    border: 1px solid rgb(255 255 255 / 0.7);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
+    @apply rounded-xl px-3 py-1.5 text-[12.5px] text-ink-900 placeholder:text-ink-400
+           transition-all duration-150;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(24, 24, 27, 0.1);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.02);
+  }
+  .field:hover {
+    border-color: rgba(24, 24, 27, 0.18);
   }
   .field:focus {
     outline: none;
-    background: rgb(255 255 255 / 0.82);
-    box-shadow:
-      inset 0 1px 0 #fff,
-      0 0 0 3px rgb(208 132 48 / 0.16);
+    background: #fff;
+    border-color: theme('colors.amber.DEFAULT');
+    box-shadow: 0 0 0 3px rgba(184, 98, 30, 0.12);
   }
 }
 
 @layer utilities {
-  /* 卡片圆角按尺寸分级，不是所有东西都同一个圆角 */
-  .anim-in {
-    animation: rise 620ms cubic-bezier(0.16, 0.84, 0.24, 1) both;
-  }
   .anim-fade {
-    animation: fade 260ms ease-out both;
+    animation: fade 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .anim-sheet {
-    animation: sheet 320ms cubic-bezier(0.16, 0.84, 0.24, 1) both;
-  }
-
   .text-balance {
     text-wrap: balance;
   }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
   }
 }
 
 @keyframes fade {
   from {
     opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes sheet {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.985);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -233,9 +142,7 @@
   html {
     scroll-behavior: auto;
   }
-  .anim-in,
-  .anim-fade,
-  .anim-sheet {
+  .anim-fade {
     animation: none;
   }
   * {
