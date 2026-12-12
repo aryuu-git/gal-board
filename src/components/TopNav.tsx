@@ -1,12 +1,10 @@
 export default function TopNav({
   items,
   current,
-  totalGames,
   onPick,
 }: {
   items: { key: string; label: string }[]
   current: string
-  totalGames: number
   onPick: (key: string) => void
 }) {
   return (
@@ -17,10 +15,6 @@ export default function TopNav({
           className="group flex items-baseline gap-3 text-left transition-opacity hover:opacity-80"
         >
           <span className="font-serif text-[19px] font-semibold tracking-tight text-ink-900">旮旯轨迹</span>
-          <span className="hidden items-center gap-1.5 rounded-full border border-ink-900/[0.08] bg-white/70 px-2 py-0.5 text-[10.5px] font-medium tracking-wide text-ink-500 sm:inline-flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber" />
-            ARCHIVE · {totalGames}
-          </span>
         </button>
 
         <nav aria-label="主导航" className="rail">

@@ -86,7 +86,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <TopNav items={NAV} current={navKey} totalGames={library.games.length} onPick={pick} />
+      <TopNav items={NAV} current={navKey} onPick={pick} />
 
       <main className="mx-auto max-w-[1560px] px-4 py-5 sm:px-8">
         <Suspense fallback={<div className="py-24 text-center text-[12px] text-ink-400">加载中…</div>}>
